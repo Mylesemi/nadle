@@ -73,6 +73,8 @@ input[type=checkbox] { accent-color: var(--accent); width: 18px; height: 18px; m
 .map-toolbar, .map-focus { margin-top: 10px; }
 .map-focus { justify-content: space-between; margin-bottom: 10px; }
 .map-search { flex: 1; min-width: 175px !important; }
+.map-date-bar { align-items: center; }
+.map-date-bar .statusline { margin: 0; }
 .map-options button[aria-pressed=true], .cal-nav button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
 #nadleMap { height: min(60vh, 560px); min-height: 390px; border-radius: 12px; border: 1px solid #b7c9be; background: #e8efe9; font-family: inherit; isolation: isolate; }
 #nadleMap .leaflet-tile-pane { filter: saturate(.6); }
@@ -152,7 +154,8 @@ summary { cursor: pointer; }
 .cal-count i { display: inline-block; width: 4px; height: 4px; margin: 0 3px 2px 0; border-radius: 50%; background: var(--accent); }
 .cal-count-empty { height: 15px; }
 .cal-selected { margin-top: 14px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-.cal-selected-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 11px 12px; background: var(--soft); }
+.cal-selected-head, .cal-selected-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.cal-selected-head { justify-content: space-between; padding: 11px 12px; background: var(--soft); }
 .cal-selected-head span, .cal-weather-tip { color: var(--muted); font-size: 13px; }
 .cal-weather-tip { padding: 7px 12px; }
 .cal-event-row { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--line); }
@@ -211,7 +214,7 @@ footer { color: var(--muted); font-size: 12px; line-height: 1.55; margin: 15px 0
 <div id="mainMapPanel" role="tabpanel" aria-labelledby="mainMapTab">
   <div class="nadle-layout">
     <section class="panel">
-      <div class="section-heading"><h2>나들이 지도</h2><span class="result-count" id="mapCount"></span></div>
+      <div class="section-heading"><h2>나들이 지도</h2><span class="result-count" id="mapCount" role="status"></span></div>
       <div class="map-toolbar" aria-label="지도 검색 및 장소 유형">
         <input id="mapSearch" class="map-search" type="search" placeholder="장소·행사 검색" aria-label="지도에서 장소 또는 행사 검색">
         <div class="map-options" role="group" aria-label="장소 유형">
@@ -220,6 +223,16 @@ footer { color: var(--muted); font-size: 12px; line-height: 1.55; margin: 15px 0
           <button id="mapExperience" type="button" aria-pressed="false">체험</button>
           <button id="mapOutdoor" type="button" aria-pressed="false">야외</button>
         </div>
+      </div>
+      <div class="map-toolbar map-date-bar" role="group" aria-label="행사 날짜">
+        <div class="map-options">
+          <button type="button" id="mapDateOverview" aria-pressed="true">기본 보기</button>
+          <button type="button" id="mapDateToday" aria-pressed="false">오늘</button>
+          <button type="button" id="mapDateTomorrow" aria-pressed="false">내일</button>
+          <button type="button" id="mapDateWeekend" aria-pressed="false">이번 주말</button>
+        </div>
+        <input id="mapDate" type="date" aria-label="나들이 날짜 선택">
+        <p id="mapDateScope" class="statusline" hidden></p>
       </div>
       <div class="map-focus">
         <div class="map-options" role="group" aria-label="자동차 이동거리">
@@ -250,7 +263,7 @@ footer { color: var(--muted); font-size: 12px; line-height: 1.55; margin: 15px 0
   <div class="event-filters" id="eventFilters">
     <label id="eventFromField">시작 날짜 <input type="date" id="eventFrom"></label>
     <label>종류 <select id="eventType"><option value="all">전체</option><option value="festival">축제</option><option value="performance">공연</option><option value="experience">체험·전시</option></select></label>
-    <label id="eventRangeField">기간 <select id="eventRange"><option value="week">7일</option><option value="month" selected>30일</option><option value="all">전체</option></select></label>
+    <label id="eventRangeField">기간 <select id="eventRange"><option value="day">1일</option><option value="twoDays">2일</option><option value="week">7일</option><option value="month" selected>30일</option><option value="all">전체</option></select></label>
     <label class="family-toggle"><input type="checkbox" id="eventFamily" checked> 가족 추천 표시</label>
   </div>
   <p id="eventCount" class="result-count" role="status"></p>
@@ -345,6 +358,7 @@ function refitNadleMap(){
 
 function syncNadleMap(){
  if(!nadleMap||!nadleLayer)return;
+ const dateFiltered=outingDateMode!=='overview';
  const query=$('mapSearch').value.trim().toLowerCase();
  const matches=text=>!query||text.toLowerCase().includes(query);
  const pins=facilities.map(f=>({key:'facility:'+f.id,facility:f,place:f.name,position:facilityPositions[f.id],kind:f.kind,events:[]}));
@@ -355,7 +369,8 @@ function syncNadleMap(){
   const first=group.events[0];
   pins.push({key:'venue:'+venueGroupKey(first),place:group.place,position:[first.lat,first.lon],kind:eventOutdoor(first)?'outdoor':'experience',events:group.events});
  }
- const visible=pins.filter(pin=>(mapCategory==='all'||pin.kind===mapCategory)&&roadEligible(...pin.position)
+ const visible=pins.filter(pin=>(mapCategory==='all'||pin.kind===mapCategory)
+  &&(dateFiltered?pin.events.length>0:roadEligible(...pin.position))
   &&matches([pin.place,pin.facility?.area,pin.facility?.note,...pin.events.map(e=>e.title)].filter(Boolean).join(' ')));
  const signature=JSON.stringify(visible);
  if(signature!==lastMapPins){
@@ -393,10 +408,11 @@ function syncNadleMap(){
   }
   scheduleMapLabels();
  }
- $('mapCount').textContent=visible.length+'곳';
+ const count=visible.length+'곳'+(dateFiltered?' · 행사 '+visible.reduce((sum,pin)=>sum+pin.events.length,0)+'건':'');
+ if($('mapCount').textContent!==count)$('mapCount').textContent=count;
  $('mapStatus').textContent=visible.length
   ?(mapTileError?'지도 배경 일부를 불러오지 못했습니다. ':'')+'장소 이름이나 핀을 누르면 상세 정보를 볼 수 있어요. 가까운 장소는 지도를 확대해 보세요. · 기준점 서천 힐스테이트'
-  :'조건에 맞는 장소가 없습니다.';
+  :dateFiltered?'선택한 날짜와 조건에 맞는 행사가 없어요.':'조건에 맞는 장소가 없습니다.';
  const positions=visible.map(pin=>pin.position);
  const extent=JSON.stringify(positions);
  if(mapAutoFit&&positions.length&&extent!==lastMapExtent&&$('nadleMap').clientWidth){
@@ -730,9 +746,70 @@ function setMainView(view){
  });
 }
 $('mainMapTab').onclick=()=>setMainView('map');$('mainEventsTab').onclick=()=>setMainView('events');
-let eventView='list';
+let eventView='list',outingDateMode='overview';
+const outingDateButtons={
+ overview:'mapDateOverview',today:'mapDateToday',tomorrow:'mapDateTomorrow',weekend:'mapDateWeekend'
+};
 function dateAdd(iso,days){const d=new Date(iso+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10)}
-function eventWindow(from){const mode=$('eventRange').value;return mode==='all'?'9999-12-31':dateAdd(from,mode==='week'?6:29)}
+function dayOfWeek(iso){return new Date(iso+'T12:00:00Z').getUTCDay()}
+function outingDateScope(today){
+ let from=today,range='day';
+ if(outingDateMode==='overview'){
+  range='month';
+ }else if(outingDateMode==='tomorrow'){
+  from=dateAdd(today,1);
+ }else if(outingDateMode==='weekend'){
+  const weekday=dayOfWeek(today);
+  if(weekday!==0){
+   from=dateAdd(today,6-weekday);
+   range='twoDays';
+  }
+ }else if(outingDateMode==='custom'){
+  from=$('eventFrom').value||today;
+  range=$('eventRange').value;
+ }
+ const days={day:0,twoDays:1,week:6,month:29};
+ return {from,until:range==='all'?'9999-12-31':dateAdd(from,days[range]),range};
+}
+function syncOutingDateControls({from,until,range}){
+ const overview=outingDateMode==='overview';
+ for(const [mode,id] of Object.entries(outingDateButtons)){
+  $(id).setAttribute('aria-pressed',String(mode===outingDateMode));
+ }
+ for(const [id,value] of [['eventFrom',from],['eventRange',range],['mapDate',overview?'':from]]){
+  if($(id).value!==value)$(id).value=value;
+ }
+ const scope=$('mapDateScope');
+ scope.hidden=overview;
+ const dateLabel=range==='all'?formatEventDate(from)+'부터':from===until?formatEventDate(from):formatEventDate(from)+' ~ '+formatEventDate(until);
+ scope.textContent=overview?'':dateLabel+' · 자동차 '+driveLimit+'km';
+}
+function setOutingDate(mode,date){
+ outingDateMode=mode;
+ if(date){
+  $('eventFrom').value=date;
+  $('eventRange').value='day';
+ }
+ if(mode!=='overview')selectedCalendarDate=calendarCursor=outingDateScope(kstDate()).from;
+ mapAutoFit=true;
+ lastMapExtent='';
+ renderEvents();
+}
+function showCalendarDateOnMap(){
+ if(!selectedCalendarDate)return;
+ setOutingDate('custom',selectedCalendarDate);
+ setMainView('map');
+ $('mainMapTab').focus();
+}
+function eventOccursInRange(event,from,until){
+ const first=event.startDate>from?event.startDate:from;
+ const last=event.endDate<until?event.endDate:until;
+ if(first>last)return false;
+ if(!Array.isArray(event.weekdays))return true;
+ if(first===last)return event.weekdays.includes(dayOfWeek(first));
+ const weekday=dayOfWeek(first);
+ return event.weekdays.some(day=>dateAdd(first,(day-weekday+7)%7)<=last);
+}
 const FAVORITES_KEY='nadle:favorites:v1';
 let favorites={};try{const saved=JSON.parse(localStorage.getItem(FAVORITES_KEY)||'{}');if(saved&&typeof saved==='object'&&!Array.isArray(saved))favorites=saved}catch(e){}
 function favoriteId(e){
@@ -783,7 +860,8 @@ function updateEventMarkup(root,html){
 }
 
 function renderEvents(){
- const today=kstDate(),from=$('eventFrom').value||today,until=eventWindow(from),mapUntil=dateAdd(today,29),kind=$('eventType').value;
+ const scope=outingDateScope(kstDate()),{from,until,range}=scope,kind=$('eventType').value;
+ syncOutingDateControls(scope);
  const starfield=nadleEvents.map(e=>({
   ...e,
   type:['experience','festival','performance'].includes(e.type)?e.type:'performance',
@@ -797,8 +875,11 @@ function renderEvents(){
   const aDate=a.startDate<from?from:a.startDate,bDate=b.startDate<from?from:b.startDate;
   return aDate.localeCompare(bDate)||eventDistance(a.lat,a.lon)-eventDistance(b.lat,b.lon)||a.title.localeCompare(b.title);
  });
- mapEvents=located.filter(e=>e.endDate>=today&&e.startDate<=mapUntil);
- const listItems=collapseRecurringForList(visible.filter(e=>e.endDate>=from&&e.startDate<=until));
+ const exactDates=range==='day'||range==='twoDays';
+ const inDateRange=e=>(!exactDates||!e.scheduleOverview)&&eventOccursInRange(e,from,until);
+ const datedEvents=visible.filter(inDateRange);
+ mapEvents=outingDateMode==='overview'?located.filter(inDateRange):datedEvents;
+ const listItems=collapseRecurringForList(datedEvents);
  const venueGroups=groupEventsByVenue(listItems);
  scheduleNearbyVenueLookup(listItems);
  $('eventCount').textContent=venueGroups.length+'곳 · 행사 '+listItems.length+'건 · 자동차 '+driveLimit+'km';
@@ -846,7 +927,7 @@ function isRainyWeather(day){return day&&(day.rain>=55||[51,53,55,56,57,61,63,65
 function eventOutdoor(e){return /야외|공원|정원|숲|산책|거리|광장|캠핑|축제|불꽃|운동장|호수|플리마켓/.test((e.title||'')+' '+(e.place||''))&&e.type!=='performance'}
 function recommendedEvents(items,date){const day=weatherDay(date);if(!day)return items;const rainy=isRainyWeather(day);return [...items].sort((a,b)=>{const score=e=>rainy?(eventOutdoor(e)?0:1):(eventOutdoor(e)?1:0);return score(b)-score(a)})}
 let selectedCalendarDate=null;
-function calendarEventsForDate(items,date){return items.filter(e=>e.startDate<=date&&e.endDate>=date&&(!e.weekdays||e.weekdays.includes(new Date(date+'T12:00:00Z').getUTCDay()))).sort((a,b)=>{const da=drivingKm(a.lat,a.lon)??eventDistance(a.lat,a.lon)*1.4,db=drivingKm(b.lat,b.lon)??eventDistance(b.lat,b.lon)*1.4;return da-db||a.title.localeCompare(b.title)})}
+function calendarEventsForDate(items,date){return items.filter(e=>eventOccursInRange(e,date,date)).sort((a,b)=>{const da=drivingKm(a.lat,a.lon)??eventDistance(a.lat,a.lon)*1.4,db=drivingKm(b.lat,b.lon)??eventDistance(b.lat,b.lon)*1.4;return da-db||a.title.localeCompare(b.title)})}
 function selectCalendarDate(date){selectedCalendarDate=date;calendarCursor=date;renderEvents()}
 function renderEventsCalendar(items){
  const root=$('eventsCalendar');if(!root)return;
@@ -866,7 +947,7 @@ function renderEventsCalendar(items){
  html+='</div>';
  const selected=calendarEventsForDate(items,selectedCalendarDate),forecast=weatherDay(selectedCalendarDate);
  html+='<div class="cal-selected"><div class="cal-selected-head"><h3>'+escapeHtml(formatEventDate(selectedCalendarDate))
-  +'</h3><span>행사 '+selected.length+'건</span></div>'
+  +'</h3><div class="cal-selected-actions"><span>행사 '+selected.length+'건</span><button type="button" onclick="showCalendarDateOnMap()">지도에서 보기</button></div></div>'
   +(forecast?'<div class="cal-weather-tip">'+escapeHtml(weatherLabel(forecast))+' · '+(isRainyWeather(forecast)?'실내 행사 우선':'야외 행사 우선')+'</div>':'');
  const rows=recommendedEvents(selected,selectedCalendarDate).map(calendarEventRow);
  html+=rows.length?rows.slice(0,3).join(''):'<p class="cal-empty">이 날짜에 표시할 행사가 없어요.</p>';
@@ -910,8 +991,10 @@ for(const tablist of document.querySelectorAll('[role=tablist]')){
   tabs[next].focus();
  });
 }
-$('eventFrom').value=kstDate();
-['eventFrom','eventType','eventFamily','eventRange'].forEach(id=>$(id).addEventListener('change',renderEvents));
+for(const [mode,id] of Object.entries(outingDateButtons))$(id).onclick=()=>setOutingDate(mode);
+$('mapDate').onchange=event=>setOutingDate(event.target.value?'custom':'overview',event.target.value);
+for(const id of ['eventFrom','eventRange'])$(id).onchange=()=>setOutingDate('custom');
+for(const id of ['eventType','eventFamily'])$(id).onchange=renderEvents;
 function validFeedEvent(e,needsCoordinates=true){
  const iso=/^\d{4}-\d{2}-\d{2}$/;
  return typeof e?.title==='string'&&e.title.trim()&&iso.test(e.startDate)&&iso.test(e.endDate)
