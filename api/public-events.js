@@ -1,7 +1,15 @@
+const {clean:plain,eventType,imageUrl}=require('../lib/feed');
 const ORIGIN=[37.237,127.075];
 const VISIT_KOREA='https://korean.visitkorea.or.kr';
 // Verified by TourAPI ID and edition. IDs can be reused for a different year.
 const EVENT_PAGES={
+ '3439947':['2026',VISIT_KOREA+'/kfes/detail/fstvlDetail.do?fstvlCntntsId=1a902161-320a-4f24-9c9a-80fe5f46c340'],
+ '674004':['2027',VISIT_KOREA+'/kfes/detail/fstvlDetail.do?fstvlCntntsId=8a2de891-7ad4-422e-8c65-aca20a328f6b'],
+ '2640874':['2026','https://festival.seoul.go.kr/festival/main/festivalView.do?festacode=452'],
+ '3073454':['2026','https://news.seoul.go.kr/culture/archives/535691'],
+ '4181939':['2026','https://www.mcst.go.kr/site/s_culture/culture/cultureView.jsp?pRo=45&pSeq=79610'],
+ '2828431':['2026','https://hangang.seoul.go.kr/www/eventMng/detail.do?evntSn=491&mid=538'],
+ '4185183':['2026','https://clik.nanet.go.kr/event/detail.do?eventId=4185183&listReturnUrl=%2Fevent%2Findex.do%3Fquery%3D%26stDateYm%3D%26endDateYm%3D%26ctgryCl1%3DEV02%26pageIndex%3D1'],
  '3035607':['2026','https://korean.visitseoul.net/events/2026GwanghwamunMarket/KOP0rc1ic'], // 광화문 마켓
  '4060434':['2026','https://english.visitkorea.or.kr/svc/contents/contentsView.do?vcontsId=1589452'], // 국악공연 진연
  '2809535':['2026',VISIT_KOREA+'/detail/fes_detail.do?cotid=b935940d-f80b-4ba8-9d27-3fa2e7dca57e'], // 남산봉수의식
@@ -32,10 +40,15 @@ const EVENT_PAGES={
  '4144229':['2026','https://sca.seoul.go.kr/seoulhour/site/urbanArch/exhibition/exhibitPre/1329'], // MATERIALISM
  '4127713':['2026','https://www.mcst.go.kr/site/s_culture/culture/cultureView.jsp?pRo=626&pSeq=76715'] // 소장품, 시대의 장면들
 };
+const VERIFIED_VENUES={
+ 2802077:'과학기술컨벤션센터',3473295:'동대문디자인플라자',2640874:'동대문디자인플라자',
+ 2515174:'동대문디자인플라자',3073454:'광화문광장',3035607:'광화문광장',3107059:'숭례문',
+ 4185183:'SETEC',3439947:'삼성역 일대',674004:'아차산 일대',4058556:'컬처라운지 경기',
+ 2598331:'서울광장',4115260:'대학로극장 쿼드',4144229:'서울도시건축전시관'
+};
 function dist(lat,lon){const r=Math.PI/180,a=Math.sin((lat-ORIGIN[0])*r/2)**2+Math.cos(lat*r)*Math.cos(ORIGIN[0]*r)*Math.sin((lon-ORIGIN[1])*r/2)**2;return 12742*Math.asin(Math.sqrt(a))}
 function iso(v){const s=String(v||'').replace(/\D/g,'');return /^\d{8}$/.test(s)?s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6):null}
 function todayKST(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())}
-function plain(v){return String(v||'').replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&').replace(/\s+/g,' ').trim()}
 function officialUrl(value){
  const raw=String(value||'');
  const links=Array.from(raw.matchAll(/<a\b[^>]*\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi),match=>match[1]??match[2]??match[3]);
@@ -57,7 +70,7 @@ function searchUrl(title){
 async function details(key,id){
  if(!id)return {};
  const url=new URL('https://apis.data.go.kr/B551011/KorService2/detailCommon2');
- const params={serviceKey:key,MobileOS:'ETC',MobileApp:'NADLE',_type:'json',contentId:id,defaultYN:'Y',overviewYN:'Y',numOfRows:'1',pageNo:'1'};
+ const params={serviceKey:key,MobileOS:'ETC',MobileApp:'NADLE',_type:'json',contentId:id,numOfRows:'1',pageNo:'1'};
  for(const [name,value] of Object.entries(params))url.searchParams.set(name,value);
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),4500);
  try{
@@ -68,7 +81,7 @@ async function details(key,id){
   const item=Array.isArray(raw)?raw[0]:raw;
   if(!item)return {};
   const description=plain(item.overview).slice(0,2400);
-  return {description,overview:description,homepage:officialUrl(item.homepage)};
+  return {description,homepage:officialUrl(item.homepage)};
  }catch{return {}}
  finally{clearTimeout(timeout)}
 }
@@ -83,6 +96,7 @@ if(key){
  const c=new AbortController(),t=setTimeout(()=>c.abort(),9000);let response;try{response=await fetch(u,{signal:c.signal})}finally{clearTimeout(t)}
  if(!response.ok)throw Error('HTTP '+response.status);
  const data=await response.json(),body=data.response?.body;
+ if(!body)throw Error('Invalid TourAPI response');
  let rows=body?.items?.item||[];if(!Array.isArray(rows))rows=[rows];
  for(const x of rows){
  const lat=Number(x.mapy),lon=Number(x.mapx),startDate=iso(x.eventstartdate),endDate=iso(x.eventenddate);
@@ -91,7 +105,9 @@ if(key){
  if(!title)continue;
  const verified=EVENT_PAGES[contentId];
  const direct=(verified?.[0]===startDate.slice(0,4)?verified[1]:null)||officialUrl(x.firstpage)||officialUrl(x.homepage);
- events.push({contentId,title,startDate,endDate,place:String(x.addr1||x.title||'').slice(0,130),lat,lon,type:'festival',family:false,url:direct||searchUrl(title),guideKind:direct?'detail':'search',source:'한국관광공사 TourAPI',distanceKm:Number(dist(lat,lon).toFixed(1))});
+ events.push({contentId,title,startDate,endDate,place:String(x.addr1||x.title||'').slice(0,130),lat,lon,type:eventType(title),family:/어린이|가족|키즈|유아/.test(title),
+ image:imageUrl(x.firstimage2||x.firstimage),registered:iso(String(x.createdtime||'').slice(0,8)),
+ eventPlace:VERIFIED_VENUES[contentId]&&verified?.[0]===startDate.slice(0,4)?VERIFIED_VENUES[contentId]:undefined,url:direct||searchUrl(title),guideKind:direct?'detail':'search',source:'한국관광공사 TourAPI',distanceKm:Number(dist(lat,lon).toFixed(1))});
  }
  const enriched=await Promise.all(events.slice(0,35).map(e=>details(key,e.contentId)));
  enriched.forEach((detail,i)=>{
@@ -102,8 +118,8 @@ if(key){
    event.guideKind='detail';
   }
  });
- sources.push({name:'TourAPI 축제',status:'ok',count:events.length,detailsEnriched:enriched.filter(x=>x.description).length});
- }catch(e){sources.push({name:'TourAPI 축제',status:'error',count:0})}
-}else sources.push({name:'TourAPI 축제',status:'needs_key',count:0});
+ sources.push({name:'TourAPI 행사',status:'ok',count:events.length,detailsEnriched:enriched.filter(x=>x.description).length});
+ }catch(e){sources.push({name:'TourAPI 행사',status:'error',count:0})}
+}else sources.push({name:'TourAPI 행사',status:'needs_key',count:0});
 res.status(200).json({events,sources,checkedAt:new Date().toISOString(),origin:'용인 서천 힐스테이트 인근 (근사 좌표)',radiusKm:50,message:key?'공식 축제 데이터 조회 결과':'TOUR_API_KEY 환경변수 설정 후 자동 수집됩니다.'});
 };

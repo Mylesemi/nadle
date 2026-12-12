@@ -1,6 +1,6 @@
 const origin='https://www.starfield.co.kr';
 const branches=[{slug:'suwon',name:'스타필드 수원'},{slug:'anseong',name:'스타필드 안성'}];
-const clean=value=>String(value||'').replace(/<[^>]*>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&').replace(/\s+/g,' ').trim();
+const {clean,imageUrl}=require('../lib/feed');
 
 function parseDates(text,today){
  const match=text.match(/(?:(20\d{2})[./-])?(\d{1,2})[./-](\d{1,2})\s*\([월화수목금토일]\)(?:\s*[-~–]\s*(?:(20\d{2})[./-])?(\d{1,2})[./-](\d{1,2})(?:\s*\([월화수목금토일]\))?)?/);
@@ -42,6 +42,7 @@ function parse(html,branch,today){
   if(detail){url.search='';url.hash=''}
   events.push({
    title,startDate,endDate,url:url.href,place:branch.name,
+   image:imageUrl(body.match(/<img\b[^>]*?\b(?:data-src|src)=["']([^"']+)["']/i)?.[1],origin),
    type,family:/키즈|어린이|유아|가족/.test(title),
    ...(program?{scheduleOverview:true}:{}),
    ...(floor?{floor,venueName:[floor,location[1].trim()].filter(Boolean).join(' ')}:{}),
