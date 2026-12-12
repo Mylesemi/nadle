@@ -224,9 +224,9 @@ footer { color: var(--muted); font-size: 12px; line-height: 1.55; margin: 15px 0
   <label>비용<select id="cost"><option value="">전체</option><option>무료</option><option>유료</option></select></label>
   <label>예약<select id="bookingMode"><option value="">전체</option><option>현장 가능</option><option>사전예약</option></select></label>
   <label>차량 이동<select id="travel"><option value="">제한 없음</option><option value="20">20분 이내</option><option value="30">30분 이내</option><option value="60">60분 이내</option></select></label>
-  <label>체류 시간<select id="stay"><option value="">전체</option><option>1시간 이내</option><option>반나절</option><option>종일</option></select></label>
+  <label>체류 시간(참고)<select id="stay"><option value="">전체</option><option>1시간 이내</option><option>반나절</option><option>종일</option></select></label>
  </div>
- <p class="muted">모두 선택한 연령에 맞는 일반 관람·행사만 표시합니다. 초등은 학년별 조건을 확인하세요. 선택한 조건의 정보가 없으면 제외합니다. 이동은 교통 상황을 제외한 예상 시간입니다.</p>
+ <p class="muted">선택한 연령이 모두 맞는 일반 관람·행사만 표시합니다. 시설 입장과 개별 프로그램 조건은 다를 수 있습니다. 초등은 학년별 조건을 확인하세요. 선택한 조건의 정보가 없으면 제외합니다. 이동은 교통 상황을 제외한 예상 시간입니다.</p>
  <button type="button" id="clearFilters">조건 초기화</button>
  </details>
  <span id="filterText"></span>
@@ -240,7 +240,7 @@ footer { color: var(--muted); font-size: 12px; line-height: 1.55; margin: 15px 0
 <div class="nadle-layout">
     <section class="panel">
       <div class="section-heading"><h2>나들이 지도</h2><span class="result-count" id="mapCount" role="status"></span></div>
-      <div class="map-toolbar" aria-label="지도 검색 및 장소 유형">
+      <details id="mapSettings"><summary>장소 검색 · 지도 설정</summary><div class="map-toolbar" aria-label="지도 검색 및 장소 유형">
         <input id="mapSearch" class="map-search" type="search" placeholder="장소·행사 검색" aria-label="지도에서 장소 또는 행사 검색">
         <div class="map-options" role="group" aria-label="장소 유형">
           <button id="mapAll" type="button" class="active" aria-pressed="true">전체</button>
@@ -249,6 +249,12 @@ footer { color: var(--muted); font-size: 12px; line-height: 1.55; margin: 15px 0
           <button id="mapOutdoor" type="button" aria-pressed="false">야외</button>
         </div>
       </div>
+        <div class="map-options" role="group" aria-label="지도 이동">
+          <button id="visitMode" aria-pressed="false">다녀온 곳</button>
+          <button type="button" id="focusSuwon">수원 중심</button>
+          <button type="button" id="focusAll">전체 범위</button>
+        </div>
+      </details>
       <div class="map-toolbar map-date-bar" role="group" aria-label="행사 날짜">
         <div class="map-options">
           <button type="button" id="mapDateOverview" aria-pressed="true">기본 보기</button>
@@ -256,7 +262,7 @@ footer { color: var(--muted); font-size: 12px; line-height: 1.55; margin: 15px 0
           <button type="button" id="mapDateTomorrow" aria-pressed="false">내일</button>
           <button type="button" id="mapDateWeekend" aria-pressed="false">이번 주말</button>
         </div>
-        <input id="mapDate" type="date" aria-label="나들이 날짜 선택">
+
         <p id="mapDateScope" class="statusline" hidden></p>
       </div>
       <div class="map-focus">
@@ -265,11 +271,7 @@ footer { color: var(--muted); font-size: 12px; line-height: 1.55; margin: 15px 0
           <button type="button" id="drive30" aria-pressed="false">30km</button>
           <button type="button" id="drive50" class="active" aria-pressed="true">50km</button>
         </div>
-        <div class="map-options" role="group" aria-label="지도 이동">
-          <button id="visitMode" aria-pressed="false">다녀온 곳</button>
-          <button type="button" id="focusSuwon">수원 중심</button>
-          <button type="button" id="focusAll">전체 범위</button>
-        </div>
+        <input id="mapDate" type="date" aria-label="나들이 날짜 선택">
       </div>
       <label class="checkline"><input type="checkbox" id="showPlaces" checked>상설 장소 포함 <small>운영일 별도 확인</small></label>
       <div id="nadleMap" role="region" aria-label="나들이 장소 지도"></div>
@@ -393,7 +395,7 @@ function syncNadleMap(){
  const visible=planPins(mapEvents,query,matches);
  updatePlanner(visible);
  if(!nadleMap||!nadleLayer)return;
- const signature=JSON.stringify(visible);
+ const signature=JSON.stringify([visible,subscriptions]);
  if(signature!==lastMapPins){
   lastMapPins=signature;
   const keys=new Set(visible.map(pin=>pin.key));
@@ -462,11 +464,10 @@ function initNadleMap(){
  nadleMap.on('dragstart zoomstart popupopen',()=>{if(!mapFitting)mapAutoFit=false});
  render();
 }
-$('mapSearch').addEventListener('input',refitNadleMap);
 const mapCategories=[['mapAll','all'],['mapMuseum','museum'],['mapExperience','experience'],['mapOutdoor','outdoor']];
 for(const [id,category] of mapCategories){
  $(id).onclick=()=>{
-  mapCategory=category;
+  setHistory(false);mapCategory=category;
   for(const [tab,value] of mapCategories){
    $(tab).classList.toggle('active',value===category);
    $(tab).setAttribute('aria-pressed',String(value===category));
@@ -722,6 +723,7 @@ for(const distance of driveLimits){
  $('drive'+distance).onclick=()=>setDriveLimit(distance);
 }
 function setDriveLimit(km){
+ setHistory(false);
  for(const b of $('listDistances').children)b.setAttribute('aria-pressed',Number(b.dataset.limit)===km);
  driveLimit=km;
  for(const distance of driveLimits){
@@ -841,8 +843,8 @@ function toggleFavorite(id){
  else{
   const event=latestFavoriteEvents.find(e=>favoriteId(e)===id);
   if(!event)return;
-  const {title,place,startDate,endDate,url,guideKind,type,lat,lon,source,startTime,time,weekdays,floor,venueName,contentId,opening}=event;
-  favorites[id]={title,place,startDate,endDate,url,guideKind,type,lat,lon,source,startTime,time,weekdays,floor,venueName,contentId,applyDate:opening||''};
+  const {title,place,startDate,endDate,url,guideKind,type,lat,lon,source,startTime,time,weekdays,floor,venueName,contentId,opening,eventPlace}=event;
+  favorites[id]={title,place,startDate,endDate,url,guideKind,type,lat,lon,source,startTime,time,weekdays,floor,venueName,eventPlace,contentId,applyDate:opening||''};
  }
  try{localStorage.setItem(FAVORITES_KEY,JSON.stringify(favorites))}catch{}
  renderEvents();
@@ -850,7 +852,7 @@ function toggleFavorite(id){
 let latestFavoriteEvents=[];
 function saveApplicationDate(encoded,date,time){const id=decodeURIComponent(encoded);if(!favorites[id])return;favorites[id].applyDate=date;favorites[id].applyTime=time||'09:00';try{localStorage.setItem(FAVORITES_KEY,JSON.stringify(favorites))}catch(e){}renderFavorites();renderNews()}
 function applicationReminder(encoded){const id=decodeURIComponent(encoded),e=favorites[id];if(!e||!/^\d{4}-\d{2}-\d{2}$/.test(e.applyDate||''))return;const t=/^\d{2}:\d{2}$/.test(e.applyTime||'')?e.applyTime:'09:00';const start=e.applyDate.replace(/-/g,'')+'T'+t.replace(':','')+'00';const esc=x=>String(x||'').replace(/\\/g,'\\\\').replace(/\n/g,'\\n').replace(/,/g,'\\,').replace(/;/g,'\\;');const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//NADLE//Application Reminder//KO','CALSCALE:GREGORIAN','BEGIN:VEVENT','UID:'+Date.now()+'-'+Math.random().toString(36).slice(2)+'@nadle','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'').replace('Z','Z'),'DTSTART;TZID=Asia/Seoul:'+start,'DURATION:PT30M','SUMMARY:'+esc('신청 알림 · '+e.title),'DESCRIPTION:'+esc('행사 안내: '+(eventPage(e).url||'')+'\\nNADLE 즐겨찾기에서 등록한 신청일입니다.'),'BEGIN:VALARM','TRIGGER:-P1D','ACTION:DISPLAY','DESCRIPTION:신청 하루 전 알림','END:VALARM','BEGIN:VALARM','TRIGGER:-PT1H','ACTION:DISPLAY','DESCRIPTION:신청 1시간 전 알림','END:VALARM','END:VEVENT','END:VCALENDAR'];const blob=new Blob([lines.join('\r\n')+'\r\n'],{type:'text/calendar;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='nadle-application-'+e.applyDate+'.ics';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
-function renderFavorites(){const root=$('eventsFavorites');if(!root)return;const saved=Object.entries(favorites).sort((a,b)=>(a[1].applyDate||a[1].startDate).localeCompare(b[1].applyDate||b[1].startDate));$('favoriteCount').textContent=saved.length;updateEventMarkup(root,saved.length?'<p class="statusline">신청 시작일과 시간을 직접 입력한 뒤 <b>알림 캘린더 저장</b>을 누르세요. 휴대폰 캘린더에 추가하면 하루 전·1시간 전 알림을 받을 수 있습니다. NADLE 자체 푸시 알림은 아닙니다.</p>'+saved.map(([id,e])=>{const encoded=inlineId(id);return '<article class="card favorite-card"><div class="favorite-card-top"><strong>'+escapeHtml(recurringDisplayTitle(e))+'</strong>'+favoriteButton(e,id)+'</div><div class="muted">'+escapeHtml(e.place)+' · '+escapeHtml(scheduleLabel(e))+'</div><div class="apply-reminder"><label>신청 시작일 <input type="date" value="'+escapeHtml(e.applyDate||'')+'" onchange="saveApplicationDate(\''+encoded+'\',this.value,this.parentElement.nextElementSibling.querySelector(\'input\').value)"></label><label>신청 시간 <input type="time" value="'+escapeHtml(e.applyTime||'09:00')+'" onchange="saveApplicationDate(\''+encoded+'\',this.parentElement.previousElementSibling.querySelector(\'input\').value,this.value)"></label><button type="button" '+(e.applyDate?'':'disabled')+' onclick="applicationReminder(\''+encoded+'\')">🔔 알림 캘린더 저장</button></div>'+eventGuideLink(e,'favorite')+'</article>'}).join(''):'<div class="notice">저장한 행사가 없습니다. 행사 목록이나 달력에서 ☆ 저장을 눌러보세요.</div>')}
+function renderFavorites(){const root=$('eventsFavorites');if(!root)return;const saved=Object.entries(favorites).sort((a,b)=>(a[1].applyDate||a[1].startDate).localeCompare(b[1].applyDate||b[1].startDate));$('favoriteCount').textContent=saved.length;updateEventMarkup(root,saved.length?'<p class="statusline">신청 시작일과 시간을 직접 입력한 뒤 <b>알림 캘린더 저장</b>을 누르세요. 휴대폰 캘린더에 추가하면 하루 전·1시간 전 알림을 받을 수 있습니다. NADLE 자체 푸시 알림은 아닙니다.</p>'+saved.map(([id,e])=>{const encoded=inlineId(id);return '<article class="card favorite-card"><div class="favorite-card-top"><strong>'+escapeHtml(recurringDisplayTitle(e))+'</strong>'+favoriteButton(e,id)+'</div><div class="muted">'+escapeHtml(venueDisplayName(e.place,e))+' · '+escapeHtml(scheduleLabel(e))+'</div><div class="apply-reminder"><label>신청 시작일 <input type="date" value="'+escapeHtml(e.applyDate||'')+'" onchange="saveApplicationDate(\''+encoded+'\',this.value,this.parentElement.nextElementSibling.querySelector(\'input\').value)"></label><label>신청 시간 <input type="time" value="'+escapeHtml(e.applyTime||'09:00')+'" onchange="saveApplicationDate(\''+encoded+'\',this.parentElement.previousElementSibling.querySelector(\'input\').value,this.value)"></label><button type="button" '+(e.applyDate?'':'disabled')+' onclick="applicationReminder(\''+encoded+'\')">🔔 알림 캘린더 저장</button></div>'+eventGuideLink(e,'favorite')+'</article>'}).join(''):'<div class="notice">저장한 행사가 없습니다. 행사 목록이나 달력에서 ☆ 저장을 눌러보세요.</div>')}
 
 const eventMarkup=new WeakMap();
 function updateEventMarkup(root,html){
@@ -887,7 +889,7 @@ function renderEvents(){
  const listItems=collapseRecurringForList(datedEvents);
  const venueGroups=groupEventsByVenue(listItems);
 
- $('eventCount').textContent=venueGroups.length+'곳 · 행사 '+listItems.length+'건 · 자동차 '+driveLimit+'km';
+ $('eventCount').textContent=venueGroups.length+'곳 · 행사 '+listItems.length+'건 · 자동차 '+driveLimit+'km'+(roadStatus==='loading'?' · 경로 확인 중':roadStatus!=='ready'?' · 일부 직선거리 기준':'');
  updateEventMarkup($('eventsList'),venueGroups.length?venueGroups.map(venueGroupCard).join('')
   :'<p class="event-empty">이 기간에 표시할 행사가 없어요. 날짜나 기간을 바꿔 보세요.</p>');
  const status=[{loading:'주행거리 확인 중',partial:'주행거리 일부 미확인 · 직선거리로 범위 추정',error:'주행거리 조회 실패 · 직선거리로 범위 추정',ready:'서천 힐스테이트 기준'}[roadStatus],
@@ -1048,5 +1050,5 @@ function render(){
  $('count').textContent=items.length;
  $('cards').innerHTML=items.map(card).join('')||'<p class="muted">조건에 맞는 시설이 없습니다.</p>';
 }
-async function refresh(){if(loading)return;loading=true;$('refresh').disabled=true;live=null;render();$('system').textContent='국립농업박물관 공식 페이지 조회 시도 중…';try{const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);let response;try{response=await fetch('/api/availability?date='+encodeURIComponent(date.value),{cache:'no-store',signal:controller.signal})}finally{clearTimeout(timer)}if(!response.ok)throw Error('API error');const data=await response.json();if(data.verified&&data.date===date.value&&Array.isArray(data.sessions)&&data.sessions.length===5)live=data;$('system').textContent=live?'국립농업박물관 오늘의 공식 잔여석 조회 성공 · 60초마다 자동 확인':'공식 잔여석 확인 불가 · 공식 예약 페이지에서 확인해 주세요.'}catch(e){$('system').textContent='자동 조회 API에 연결할 수 없습니다. Vercel에 API와 함께 배포해야 합니다.'}finally{loading=false;$('refresh').disabled=false;render()}}$('refresh').onclick=refresh;date.onchange=refresh;party.onchange=render;initPlanner();$('kind').onchange=render;$('booking').onchange=render;render();refresh();refreshEvents();refreshWeather();$('checkSuwon').onclick=async()=>{const btn=$('checkSuwon');btn.disabled=true;$('suwonDiag').textContent='공식 안내 페이지 연결 확인 중…';try{const r=await fetch('/api/suwon-status',{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const j=await r.json();const a=j.sources?.[0];$('suwonDiag').textContent=(a?.reachable?'수원박물관 공식 안내 페이지 연결 확인됨':'공식 안내 페이지 연결 확인 실패')+' · '+(a?.httpStatus?'HTTP '+a.httpStatus+' · ':'')+'잔여석은 미연동 · 점검: '+new Date(j.checkedAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'});}catch(e){$('suwonDiag').textContent='진단 API 연결 실패. Vercel 서버 배포 여부를 확인하세요.'}finally{btn.disabled=false}};setInterval(()=>{if(!document.hidden&&date.value===kstDate())refresh()},60000);setInterval(()=>{if(!document.hidden){refreshEvents();refreshWeather()}},30*60*1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!eventCheckedAt||Date.now()-new Date(eventCheckedAt).getTime()>15*60*1000))refreshEvents()});
+async function refresh(){if(loading)return;loading=true;$('refresh').disabled=true;live=null;render();$('system').textContent='국립농업박물관 공식 페이지 조회 시도 중…';try{const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);let response;try{response=await fetch('/api/availability?date='+encodeURIComponent(date.value),{cache:'no-store',signal:controller.signal})}finally{clearTimeout(timer)}if(!response.ok)throw Error('API error');const data=await response.json();if(data.verified&&data.date===date.value&&Array.isArray(data.sessions)&&data.sessions.length===5)live=data;$('system').textContent=live?'국립농업박물관 오늘의 공식 잔여석 조회 성공 · 60초마다 자동 확인':'공식 잔여석 확인 불가 · 공식 예약 페이지에서 확인해 주세요.'}catch(e){$('system').textContent='자동 조회 API에 연결할 수 없습니다. Vercel에 API와 함께 배포해야 합니다.'}finally{loading=false;$('refresh').disabled=false;render()}}$('refresh').onclick=refresh;date.onchange=refresh;party.onchange=render;initPlanner();$('kind').onchange=render;$('booking').onchange=render;render();refresh();refreshEvents();refreshWeather();$('checkSuwon').onclick=async()=>{const btn=$('checkSuwon');btn.disabled=true;$('suwonDiag').textContent='공식 안내 페이지 연결 확인 중…';try{const r=await fetch('/api/suwon-status',{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const j=await r.json();const a=j.sources?.[0];$('suwonDiag').textContent=(a?.reachable?'수원박물관 공식 안내 페이지 연결 확인됨':'공식 안내 페이지 연결 확인 실패')+' · '+(a?.httpStatus?'HTTP '+a.httpStatus+' · ':'')+'잔여석은 미연동 · 점검: '+new Date(j.checkedAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'});}catch(e){$('suwonDiag').textContent='진단 API 연결 실패. Vercel 서버 배포 여부를 확인하세요.'}finally{btn.disabled=false}};setInterval(()=>{if(!document.hidden){if(date.value!==kstDate()){date.min=date.value=kstDate();refreshEvents();refreshWeather()}refresh()}},60000);setInterval(()=>{if(!document.hidden){refreshEvents();refreshWeather()}},30*60*1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!eventCheckedAt||Date.now()-new Date(eventCheckedAt).getTime()>15*60*1000))refreshEvents()});
 </script><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" onload="initNadleMap()" onerror="loadNadleLeafletFallback()"></script><script>function loadNadleLeafletFallback(){var x=document.createElement('script');x.src='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js';x.onload=initNadleMap;x.onerror=function(){document.getElementById('mapStatus').textContent='지도 라이브러리를 불러오지 못했습니다. API 키 문제는 아닙니다. 네트워크 연결을 확인해 주세요.'};document.body.appendChild(x)}</script></body></html>

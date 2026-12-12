@@ -67,3 +67,15 @@ dialog summary{font-weight:700}
  #mainMapPanel .section-heading{flex-wrap:wrap}
 }
 @media(max-width:355px){.site-header>a{display:none!important}.map-options button{font-size:12px;padding:6px}}
+#mapSettings{margin:9px 0;font-size:13px;font-weight:650;color:var(--accent)}
+#mapSettings summary{padding:7px 0}
+#mapSettings[open]>.map-options{margin-top:8px}
+.pick span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:560px){
+ .map-focus .map-options{width:auto;flex:1}
+ .map-focus input[type=date]{min-width:0;width:40%;padding:6px;font-size:13px}
+ .map-focus .map-options button{padding:5px 7px}
+ #mapSettings{margin:3px 0}
+ .checkline{margin:7px 0}
+}
+@media(max-width:355px){.map-focus input[type=date]{width:100%}}

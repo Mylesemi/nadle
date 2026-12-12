@@ -3,6 +3,7 @@ const ORIGIN=[37.237,127.075];
 const VISIT_KOREA='https://korean.visitkorea.or.kr';
 // Verified by TourAPI ID and edition. IDs can be reused for a different year.
 const EVENT_PAGES={
+ '3315407':['2026','https://itour.incheon.go.kr/ssst/ssst/detail.do?cotId=APD24061910001290339'],
  '3439947':['2026',VISIT_KOREA+'/kfes/detail/fstvlDetail.do?fstvlCntntsId=1a902161-320a-4f24-9c9a-80fe5f46c340'],
  '674004':['2027',VISIT_KOREA+'/kfes/detail/fstvlDetail.do?fstvlCntntsId=8a2de891-7ad4-422e-8c65-aca20a328f6b'],
  '2640874':['2026','https://festival.seoul.go.kr/festival/main/festivalView.do?festacode=452'],
@@ -41,10 +42,23 @@ const EVENT_PAGES={
  '4127713':['2026','https://www.mcst.go.kr/site/s_culture/culture/cultureView.jsp?pRo=626&pSeq=76715'] // 소장품, 시대의 장면들
 };
 const VERIFIED_VENUES={
+ 3315407:'상상플랫폼 웨이브홀',3481597:'페인터즈 광화문 전용관',1095732:'청계천 일대',2828431:'한강공원 여러 곳',
  2802077:'과학기술컨벤션센터',3473295:'동대문디자인플라자',2640874:'동대문디자인플라자',
  2515174:'동대문디자인플라자',3073454:'광화문광장',3035607:'광화문광장',3107059:'숭례문',
  4185183:'SETEC',3439947:'삼성역 일대',674004:'아차산 일대',4058556:'컬처라운지 경기',
  2598331:'서울광장',4115260:'대학로극장 쿼드',4144229:'서울도시건축전시관'
+};
+// Edition-specific general admission. Individual experiences may have separate rules.
+const everyone={ages:['3','5','school'],ageNote:'전 연령',family:true};
+const INFO={
+ 3035607:{...everyone,price:'무료',description:'광화문광장과 세종로공원에서 열리는 야간 마켓입니다. 오후 5시 30분부터 열리며 상품 구입 비용은 별도입니다.'},
+ 1095732:{...everyone,price:'무료',description:'청계광장에서 삼일교까지 빛 조형물을 따라 걷는 야간 축제입니다. 관람 시간은 오후 6시부터 11시까지입니다.'},
+ 2640874:{...everyone,price:'무료',description:'동대문디자인플라자 외벽에서 오후 6시부터 미디어아트가 펼쳐집니다.'},
+ 2828431:{...everyone,description:'여의도·반포·뚝섬·망원 등 여러 한강공원에서 열립니다. 일부 프로그램은 유료이며 장소와 시간이 다릅니다.'},
+ 3473295:{price:'유료',bookingMode:'사전예약',description:'해설사와 함께 DDP 건축물과 동대문 일대를 둘러봅니다. 언어별 회차와 예약 가능 여부를 확인하세요.'},
+ 3315407:{description:'상상플랫폼 웨이브홀에서 열리는 크리스마스 디저트 마켓입니다. 인천 지역의 빵과 디저트, 소품을 만날 수 있습니다.'},
+ 2802077:{description:'과학기술컨벤션센터에서 열리는 과학영재교육 행사입니다. 오전 10시부터 오후 6시까지 진행됩니다.'},
+ 3481597:{description:'무대에서 그림이 완성되는 과정을 보여 주는 넌버벌 공연입니다. 관람 연령과 잔여석은 예매처에서 확인하세요.'}
 };
 function dist(lat,lon){const r=Math.PI/180,a=Math.sin((lat-ORIGIN[0])*r/2)**2+Math.cos(lat*r)*Math.cos(ORIGIN[0]*r)*Math.sin((lon-ORIGIN[1])*r/2)**2;return 12742*Math.asin(Math.sqrt(a))}
 function iso(v){const s=String(v||'').replace(/\D/g,'');return /^\d{8}$/.test(s)?s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6):null}
@@ -81,7 +95,7 @@ async function details(key,id){
   const item=Array.isArray(raw)?raw[0]:raw;
   if(!item)return {};
   const description=plain(item.overview).slice(0,2400);
-  return {description,homepage:officialUrl(item.homepage)};
+  return {...(description?{description}:{}),homepage:officialUrl(item.homepage)};
  }catch{return {}}
  finally{clearTimeout(timeout)}
 }
@@ -104,12 +118,13 @@ if(key){
  const contentId=String(x.contentid||''),title=plain(x.title).slice(0,120);
  if(!title)continue;
  const verified=EVENT_PAGES[contentId];
- const direct=(verified?.[0]===startDate.slice(0,4)?verified[1]:null)||officialUrl(x.firstpage)||officialUrl(x.homepage);
+ const current=verified?.[0]===startDate.slice(0,4)&&!(contentId==='3315407'&&!title.includes('제5차'));
+ const direct=(current?verified[1]:null)||officialUrl(x.firstpage)||officialUrl(x.homepage);
  events.push({contentId,title,startDate,endDate,place:String(x.addr1||x.title||'').slice(0,130),lat,lon,type:eventType(title),family:/어린이|가족|키즈|유아/.test(title),
  image:imageUrl(x.firstimage2||x.firstimage),registered:iso(String(x.createdtime||'').slice(0,8)),
- eventPlace:VERIFIED_VENUES[contentId]&&verified?.[0]===startDate.slice(0,4)?VERIFIED_VENUES[contentId]:undefined,url:direct||searchUrl(title),guideKind:direct?'detail':'search',source:'한국관광공사 TourAPI',distanceKm:Number(dist(lat,lon).toFixed(1))});
+ ...(current?INFO[contentId]:{}),eventPlace:current?VERIFIED_VENUES[contentId]:undefined,url:direct||searchUrl(title),guideKind:direct?'detail':'search',source:'한국관광공사 TourAPI',distanceKm:Number(dist(lat,lon).toFixed(1))});
  }
- const enriched=await Promise.all(events.slice(0,35).map(e=>details(key,e.contentId)));
+ const enriched=await Promise.all(events.slice(0,35).map(e=>e.description?{}:details(key,e.contentId)));
  enriched.forEach((detail,i)=>{
   const event=events[i];
   Object.assign(event,detail);
@@ -118,7 +133,7 @@ if(key){
    event.guideKind='detail';
   }
  });
- sources.push({name:'TourAPI 행사',status:'ok',count:events.length,detailsEnriched:enriched.filter(x=>x.description).length});
+ sources.push({name:'TourAPI 행사',status:'ok',count:events.length,detailsEnriched:events.filter(x=>x.description).length});
  }catch(e){sources.push({name:'TourAPI 행사',status:'error',count:0})}
 }else sources.push({name:'TourAPI 행사',status:'needs_key',count:0});
 res.status(200).json({events,sources,checkedAt:new Date().toISOString(),origin:'용인 서천 힐스테이트 인근 (근사 좌표)',radiusKm:50,message:key?'공식 축제 데이터 조회 결과':'TOUR_API_KEY 환경변수 설정 후 자동 수집됩니다.'});

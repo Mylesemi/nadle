@@ -6,8 +6,8 @@ const profiles={
  namuk:{...indoors,ages:allKids,ageNote:'10세 이하 대상',cost:'무료',bookingMode:'사전예약',stay:'1시간 이내',image:'https://www.namuk.or.kr/sites/kr/seo/temp_kr_og_img.jpg'},
  ggcm:{...indoors,ages:allKids,ageNote:'36개월 이상 추천 동선',cost:'유료',bookingMode:'사전예약',stay:'반나절'},
  garden:{setting:'야외',ages:allKids,ageNote:'일반 관람 · 감면 확인',cost:'유료',bookingMode:'현장 가능'},
- starfield:{...indoors,ages:allKids,ageNote:'일반 입장',bookingMode:'현장 가능',cost:'무료',image:'https://www.starfield.co.kr/assets/images/main/suwon/main-library-img02.jpg'},
- anseong:{...indoors,ages:allKids,ageNote:'일반 입장',bookingMode:'현장 가능',cost:'무료'},
+ starfield:{...indoors,ages:allKids,ageNote:'일반 입장',stay:'종일',flexible:true,bookingMode:'현장 가능',cost:'무료',image:'https://www.starfield.co.kr/assets/images/main/suwon/main-library-img02.jpg'},
+ anseong:{...indoors,ages:allKids,ageNote:'일반 입장',stay:'종일',flexible:true,bookingMode:'현장 가능',cost:'무료'},
  suwon:{...indoors,bookingMode:'현장 가능',cost:'무료',stay:'1시간 이내'},
  gwanggyo:{...indoors,bookingMode:'사전예약',stay:'1시간 이내'},
  fortress:{...indoors,bookingMode:'사전예약',stay:'1시간 이내'},
@@ -17,7 +17,7 @@ const profiles={
  science:indoors,marineSafety:indoors
 };
 const outdoorIds=new Set(['3073454','3035607','2640874','3439947','674004','3107059','2598331','1095732','2785797','292961']);
-const indoorIds=new Set(['4185183','2802077','4058556','3481597','4115260','4144229','4101384','4181939']);
+const indoorIds=new Set(['3315407','4185183','2802077','4058556','3481597','4115260','4144229','4101384','4181939']);
 function profile(item){
  if(item.id&&profiles[item.id])return profiles[item.id];
  const p={};
@@ -45,7 +45,7 @@ function matchesProfile(item,pos=[item.lat,item.lon]){
 }
 function facts(item){
  const p=profile(item);
- return [p.ageNote||item.ageNote,p.setting,p.cost,p.bookingMode,p.stay].filter(Boolean).join(' · ');
+ return [p.ageNote||item.ageNote,p.setting,p.cost,p.bookingMode,p.flexible?'종일 코스 추천':p.stay].filter(Boolean).join(' · ');
 }
 function eventFacts(e){
  const parts=[facts(e),e.guideKind==='secondary'?'MICE365 · 주최 측 확인 필요':'',e.opening?'예약 시작 '+e.opening:''].filter(Boolean);
@@ -99,12 +99,13 @@ function rank(pin,from,until){
  if(!last||last.day<dateAdd(kstDate(),-30)){score+=6;reasons.push(last?'오랜만에':'방문 기록 없음')}
  if(last?.again==='yes'){score+=5;reasons.unshift('다시 가고 싶은 곳')}
  if(last?.again==='no')score-=20;
- if(last)score+=(last.a+last.b-6)*2;
+ if(last)for(const rating of [last.a,last.b])if(rating)score+=(rating-3)*2;
  return {...pin,score,reason:reasons.slice(0,3).join(' · ')||'가까운 순'};
 }
 function drawPicks(){
  const isWeekend=outingDateMode==='overview'||outingDateMode==='weekend';
- const [from,until]=isWeekend?weekend():Object.values(outingDateScope(kstDate())).slice(0,2);
+ const scope=outingDateScope(kstDate());
+ const [from,until]=isWeekend?weekend():[scope.from,scope.until];
  const events=latestFavoriteEvents.filter(e=>!e.scheduleOverview&&eventOccursInRange(e,from,until)&&matchesProfile(e)&&($('eventType').value==='all'||e.type===$('eventType').value));
  const query=$('mapSearch').value.trim().toLowerCase();
  recommendedPins=buildPins(events,$('showPlaces').checked&&$('eventType').value==='all')
@@ -112,7 +113,7 @@ function drawPicks(){
  .map(p=>rank(p,from,until)).sort((a,b)=>b.score-a.score).slice(0,5);
  $('pickTitle').textContent=(isWeekend?'이번 주말':'선택한 일정')+' 추천';
  $('pickDates').textContent=formatEventDate(from)+(until===from?'':until==='9999-12-31'?' 이후':' – '+formatEventDate(until));
- const markup=recommendedPins.map((p,i)=>`<button class="pick" data-pick="${i}"><small>0${i+1}　${distanceText(p.position)}</small><b>${escapeHtml(p.place)}</b><span>${escapeHtml(p.reason)}</span></button>`).join('');
+ const markup=recommendedPins.map((p,i)=>`<button class="pick" data-pick="${i}"><small>0${i+1}　${distanceText(p.position)}</small><b>${escapeHtml(p.events[0]?.title||p.place)}</b><span>${escapeHtml(p.events.length?p.place:p.reason)}</span>${p.events.length?'<span>'+escapeHtml(p.reason)+'</span>':''}</button>`).join('');
  updateEventMarkup($('picks'),markup||'<p class="muted">조건에 맞는 추천이 없어요. 가족 필터나 거리를 조정해 보세요.</p>');
 }
 function pinActions(p){
@@ -150,6 +151,7 @@ function focusPin(key){
 }
 function setHistory(value){
  historyMode=value;
+ if(value)$('mapSettings').open=true;
  $('visitMode').setAttribute('aria-pressed',String(value));
  $('visitMode').textContent=value?'탐색으로':'다녀온 곳';
  document.querySelector('.suggest').hidden=value;
@@ -157,6 +159,7 @@ function setHistory(value){
 function updatePlanner(pins){
  currentPins=pins;
  if(!historyMode)drawPicks();
+ $('mapSettings').querySelector('summary').textContent='장소 검색 · 지도 설정'+($('mapSearch').value?' · '+$('mapSearch').value.slice(0,12):'')+(mapCategory==='all'?'':' · '+({museum:'전시',experience:'체험',outdoor:'야외'})[mapCategory]);
  renderBounds();
  renderNews();
 }
@@ -203,7 +206,7 @@ function renderNews(){
  <summary>${name} · ${items.length}</summary>
  ${items.map(e=>{
   const stamp=i===1?e.opening+' '+(e.applyTime||'시간 확인 필요'):i===2?e.endDate+' 종료':e.registered?e.registered+' 등록':seenEvents[stableId(e)]+' 처음 확인';
-  return `<article class="noticeRow"><small>${escapeHtml(stamp)} · ${escapeHtml(venueDisplayName(e.place,e))}</small><strong>${escapeHtml(e.title)}</strong><div>${favoriteButton(e)} ${eventGuideLink(e)} ${i===1?'<button data-reminder="true">알림 설정</button>':''}</div></article>`;
+  return `<article class="noticeRow"><small>${escapeHtml(stamp)} · ${escapeHtml(venueDisplayName(e.place,e))}</small><strong>${escapeHtml(e.title)}</strong><div>${favoriteButton(e)} ${eventGuideLink(e)} ${i===1?'<button data-reminder="'+inlineId(savedFavoriteId(e))+'">알림 설정</button>':''}</div></article>`;
  }).join('')||'<p class="muted">'+['장소 카드에서 ☆ 관심 장소를 눌러 주세요.','행사를 저장한 뒤 즐겨찾기에서 신청일을 지정해 주세요.','이번 주에 종료되는 행사가 없습니다.','최근 확인한 행사가 없습니다.'][i]+'</p>'}</details>`).join('');
  updateEventMarkup($('newsList'),html);
 }
@@ -279,6 +282,8 @@ function clearConditions(){
 }
 function initPlanner(){
  initDialogs();
+ $('mapSettings').open=innerWidth>650;
+ $('mapSearch').addEventListener('input',()=>{setHistory(false);refitNadleMap()});
  $('preferences').onchange=applyFilters;
  $('eventType').onchange=applyFilters;
  $('clearFilters').onclick=$('resetQuick').onclick=clearConditions;
@@ -310,7 +315,7 @@ function initPlanner(){
     $('visitDate').value=$('visitDate').max=kstDate();$('saveError').textContent='';$('recorder').showModal();
    }
   }
-  if(reminder){$('news').close();setMainView('events');setEventView('favorites');$('eventFavTab').focus()}
+  if(reminder){const id=decodeURIComponent(reminder);if(!favorites[id])toggleFavorite(id);$('news').close();setMainView('events');setEventView('favorites');$('eventFavTab').focus()}
   if(remove!=null&&confirm('이 방문 기록과 사진을 삭제할까요?')){
    const next=visits.filter((v,i)=>i!==Number(remove));
    if(!storeLocal('visits:v1',next))return;
