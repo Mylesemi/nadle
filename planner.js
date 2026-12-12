@@ -3,6 +3,7 @@
 const allKids=['3','5','school'];
 const indoors={setting:'실내'};
 const profiles={
+ dongtanHeart:indoors,
  namuk:{...indoors,ages:allKids,ageNote:'10세 이하 대상',cost:'무료',bookingMode:'사전예약',stay:'1시간 이내',image:'https://www.namuk.or.kr/sites/kr/seo/temp_kr_og_img.jpg'},
  ggcm:{...indoors,ages:allKids,ageNote:'36개월 이상 추천 동선',cost:'유료',bookingMode:'사전예약',stay:'반나절'},
  garden:{setting:'야외',ages:allKids,ageNote:'일반 관람 · 감면 확인',cost:'유료',bookingMode:'현장 가능'},
@@ -73,11 +74,20 @@ function buildPins(events,includePlaces){
   return roadEligible(...p.position)&&(p.general||p.events.length);
  });
 }
-function planPins(events,query,matches){
+function matchesMapSearch(p){
+ if(mapCategory!=='all'&&p.kind!==mapCategory)return false;
+ const compact=value=>value.toLowerCase().replace(/\s+/g,'');
+ const query=compact($('mapSearch').value);
+ return !query||[p.place,p.facility?.area,p.facility?.note,...p.events.map(e=>e.title)].some(v=>v&&compact(v).includes(query));
+}
+function visitNoticeMarkup(f){
+ return f?.visitNotice?'<div class="muted"><strong>운영 확인 필요</strong><br>'+escapeHtml(f.note)+' '+escapeHtml(f.visitNotice)+'</div>':'';
+}
+function planPins(events){
  if(historyMode)return Array.from(new Map(visits.map(v=>[v.key,{key:v.key,place:v.place,position:v.position,kind:v.kind,events:[],visited:true}])).values());
  const kind=$('eventType').value;
  const result=buildPins(events,$('showPlaces').checked&&kind==='all');
- return result.filter(p=>(mapCategory==='all'||p.kind===mapCategory)&&matches([p.place,p.facility?.area,p.facility?.note,...p.events.map(e=>e.title)].filter(Boolean).join(' ')));
+ return result.filter(matchesMapSearch);
 }
 function weekend(){
  const today=kstDate(),dow=dayOfWeek(today),sat=dow===0?today:dateAdd(today,6-dow);
@@ -107,9 +117,8 @@ function drawPicks(){
  const scope=outingDateScope(kstDate());
  const [from,until]=isWeekend?weekend():[scope.from,scope.until];
  const events=latestFavoriteEvents.filter(e=>!e.scheduleOverview&&eventOccursInRange(e,from,until)&&matchesProfile(e)&&($('eventType').value==='all'||e.type===$('eventType').value));
- const query=$('mapSearch').value.trim().toLowerCase();
  recommendedPins=buildPins(events,$('showPlaces').checked&&$('eventType').value==='all')
- .filter(p=>(mapCategory==='all'||p.kind===mapCategory)&&[p.place,p.facility?.area,p.facility?.note,...p.events.map(e=>e.title)].join(' ').toLowerCase().includes(query))
+ .filter(p=>!p.facility?.visitNotice&&matchesMapSearch(p))
  .map(p=>rank(p,from,until)).sort((a,b)=>b.score-a.score).slice(0,5);
  $('pickTitle').textContent=(isWeekend?'이번 주말':'선택한 일정')+' 추천';
  $('pickDates').textContent=formatEventDate(from)+(until===from?'':until==='9999-12-31'?' 이후':' – '+formatEventDate(until));
@@ -125,12 +134,13 @@ function placeMarkup(p){
  const link=p.facility?.url;
  const photo=pic&&/^https:\/\//.test(pic)?`<img loading="lazy" referrerpolicy="no-referrer" src="${escapeHtml(pic)}" alt="${escapeHtml(e?.title||p.place)}" onerror="this.remove()">`:'';
  const history=visits.filter(v=>v.key===p.key);
- const info=historyMode?history.length+'회 방문 · 최근 '+history[0].day:p.general?'일반 관람 · '+(facts(p.facility)||'운영 정보 확인'):p.events.length+'개 행사';
+ const info=historyMode?history.length+'회 방문 · 최근 '+history[0].day:p.general?(p.facility.visitNotice?'':'일반 관람 · ')+(facts(p.facility)||'운영 정보 확인'):p.events.length+'개 행사';
  return `<article class="outing${p.key===chosenKey?' focused':''}" data-card="${inlineId(p.key)}">
  <button class="where" data-action="focus" data-key="${inlineId(p.key)}">${photo}<span><small>${distanceText(p.position)}</small><strong>${escapeHtml(p.place)}</strong><small>${escapeHtml(info)}</small></span><b aria-hidden="true">⌖</b></button>
+ ${visitNoticeMarkup(p.facility)}
  ${p.events.map(e=>`<div class="outingEvent"><strong>${escapeHtml(recurringDisplayTitle(e))}</strong><small>${escapeHtml(recurringSchedule(e))}</small>${eventFacts(e)}<div>${favoriteButton(e)} ${eventGuideLink(e)}</div></div>`).join('')}
  ${historyMode?'<p class="muted">'+escapeHtml(history[0].note)+'</p>':''}
- <div class="dest">${link?'<a target="_blank" rel="noopener" href="'+escapeHtml(link)+'">공식 안내 ↗</a>':''}<a href="${escapeHtml(naverRoute(p.position,p.place))}" target="_blank" rel="noopener">네이버 길찾기 ↗</a></div>
+ <div class="dest">${link?'<a target="_blank" rel="noopener" href="'+escapeHtml(link)+'">'+escapeHtml(p.facility.linkLabel||'공식 안내')+' ↗</a>':''}<a href="${escapeHtml(naverRoute(p.position,p.place))}" target="_blank" rel="noopener">네이버 길찾기 ↗</a></div>
  ${pinActions(p)}</article>`;
 }
 function renderBounds(){
@@ -282,7 +292,10 @@ function clearConditions(){
 }
 function initPlanner(){
  initDialogs();
- $('mapSettings').open=innerWidth>650;
+ const placeId=new URLSearchParams(location.search).get('place');
+ const linkedPlace=facilities.find(f=>f.id===placeId);
+ if(linkedPlace)$('mapSearch').value=linkedPlace.name;
+ $('mapSettings').open=!!linkedPlace||innerWidth>650;
  $('mapSearch').addEventListener('input',()=>{setHistory(false);refitNadleMap()});
  $('preferences').onchange=applyFilters;
  $('eventType').onchange=applyFilters;
