@@ -309,7 +309,7 @@ footer { color: var(--muted); font-size: 12px; line-height: 1.55; margin: 15px 0
 </section>
 
 <details class="secondary-section"><summary>🏛️ 추천 장소 더보기</summary><section class="panel"><div class="row"><h2>추천 시설 <span id="count">15</span>곳</h2><span class="muted">공공시설·문화공간</span></div><div class="grid" id="cards"></div></section></details><footer>정보 정책: 공식 출처에서 확인되지 않은 잔여석은 표시하지 않습니다. 공식 예약 링크는 잔여석 자동 연동을 의미하지 않습니다. 자동 조회는 국립농업박물관의 '오늘' 공개 현황만 지원을 시도하며, 공식 웹사이트 구조·접근 제한에 따라 실패할 수 있습니다. 예약 확정 전 공식 페이지에서 다시 확인하세요. 외부 지도 검색은 공식 예약 링크가 아닙니다.</footer><details class="secondary-section"><summary>⚙️ 예약 정보 및 연결 진단</summary><section class="panel"><h2>수원시 박물관 예약 연동 상태</h2><div class="notice">공식 수원박물관 안내에서 7회차·정원 30명·무료·인터넷 예약과 현장 접수를 확인했습니다. 수원광교박물관 회차는 별도 재확인이 필요합니다. 두 시설 모두 실시간 잔여석 공개 API는 확인되지 않았습니다. 공식 안내 페이지의 접속 가능 여부는 아래 진단으로 별도 확인할 수 있습니다. 회차별 숫자는 표시하지 않으며 공식 예약 시스템에서 직접 확인하도록 안내합니다. 수원박물관 공식 안내는 방문 60일~2일 전 예약을 명시하지만, 실제 방문일·요일별 접수 규칙은 예약 화면에서 다시 확인하세요. 시설 운영 규정은 변경될 수 있습니다.</div><button id="checkSuwon" type="button">↻ 수원박물관 공식 페이지 연결 점검</button><p class="statusline" id="suwonDiag" aria-live="polite">아직 점검하지 않았습니다. 페이지 연결 확인은 잔여석 조회가 아닙니다.</p><p class="muted">출처: <a href="https://smuseum.suwon.go.kr/sw/contents/view?contentsNo=102&menuLevel=3&menuNo=83" target="_blank" rel="noopener">수원박물관 공식 안내</a> · <a href="https://smuseum.suwon.go.kr/gg/contents/view?contentsNo=164&menuLevel=2&menuNo=124" target="_blank" rel="noopener">수원시 통합예약시스템</a></p></section></details></main><script>
-const facilities=[
+const baseFacilities=[
 {id:'dongtanHeart',name:'동탄 아이마음놀이터',area:'화성 동탄호수공원',kind:'experience',booking:'check',
  note:'동탄호수공원 주차타워 지하 1층 · 화성시 동탄구 동탄대로5길 12. 장난감 재사용과 자원순환을 주제로 한 실내 놀이·체험 공간입니다.',
  visitNotice:'개관 여부와 운영 시간, 이용 연령 및 예약 방법은 방문 전 확인해 주세요.',
@@ -331,6 +331,7 @@ const facilities=[
 {id:'fortress',name:'수원화성박물관',area:'수원 팔달',kind:'museum',booking:'link',note:'어린이체험실 20분 단위 회차 · 공식 예약 안내',url:'https://smuseum.suwon.go.kr/hs/contents/view?contentsNo=144&menuLevel=2&menuNo=99',official:true},
 {id:'yongin',name:'용인시박물관',area:'용인 기흥',kind:'museum',booking:'check',note:'체험실 운영 여부와 예약 방식 추가 확인 필요'},
 {id:'climate',name:'용인시 기후변화체험교육센터',area:'용인',kind:'experience',booking:'link',note:'가족 개인 상시관람 · 단체는 예약 필요',url:'https://www.yongin.go.kr/home/www/www12/www12_02/www12_02_01/www12_02_01_07.jsp',official:true}];
+let facilities=baseFacilities;
 const $=id=>document.getElementById(id),date=$('date'),party=$('party');const kstDateFormatter=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'});function kstDate(){return kstDateFormatter.format(new Date())}date.value=kstDate();date.min=kstDate();let live=null,loading=false;const escapeHtml=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));function mapUrl(name){return 'https://map.kakao.com/?q='+encodeURIComponent(name)}
 const permanentExhibits={
  suwon:{title:'상설전시 · 수원역사·한국서예',summary:'선사시대부터 근현대까지 수원의 변화, 정조의 화성 건설, 왕실 글씨와 한국 서예를 소개합니다.',url:'https://smuseum.suwon.go.kr/base/main/view'},
@@ -484,6 +485,7 @@ $('focusSuwon').onclick=()=>{
 $('focusAll').onclick=refitNadleMap;
 
 let messeEvents=[],messeStatus='확인 대기';
+let weeklyEvents=[],weeklyFeeds={},weeklyStatus='확인 대기';
 let nadleEvents=[],publicEvents=[],sccEvents=[],sccStatus='idle',publicSources=[],eventStatus='idle',eventCheckedAt=null,starfieldStatus='확인 대기';
 const eventOrigin=[37.2367333,127.0764667];
 const curatedEvents=[
@@ -505,7 +507,7 @@ function roadEligible(lat,lon){const km=drivingKm(lat,lon);return km!==undefined
 function eventDistance(lat,lon){const rad=Math.PI/180,a=Math.sin((lat-eventOrigin[0])*rad/2)**2+Math.cos(lat*rad)*Math.cos(eventOrigin[0]*rad)*Math.sin((lon-eventOrigin[1])*rad/2)**2;return 12742*Math.asin(Math.sqrt(a))}
 async function refreshRoadDistances(){
  const seq=++roadRequest;roadStatus='loading';render();
- const points=[...Object.values(facilityPositions),...curatedEvents.map(e=>[e.lat,e.lon]),...sccEvents.map(e=>[e.lat,e.lon]),...messeEvents.map(e=>[e.lat,e.lon]),...publicEvents.map(e=>[e.lat,e.lon]),[36.994,127.147],[37.287,127.001]];
+ const points=[...Object.values(facilityPositions),...curatedEvents.map(e=>[e.lat,e.lon]),...sccEvents.map(e=>[e.lat,e.lon]),...messeEvents.map(e=>[e.lat,e.lon]),...weeklyEvents.map(e=>[e.lat,e.lon]),...publicEvents.map(e=>[e.lat,e.lon]),[36.994,127.147],[37.287,127.001]];
  const unique=[...new Map(points.filter(p=>p&&Number.isFinite(p[0])&&Number.isFinite(p[1])&&eventDistance(p[0],p[1])<=55).map(p=>[pointKey(...p),p])).values()];
  const result=new Map(),times=new Map();let success=0;
  for(let i=0;i<unique.length;i+=35){
@@ -718,6 +720,8 @@ function uniqueEvents(events){
    venueName:preferred.venueName||supplement.venueName,
    startTime:calendarTime(preferred)||calendarTime(supplement),
    weekdays:preferred.weekdays||supplement.weekdays,
+   excludedDates:preferred.excludedDates||supplement.excludedDates,
+   includedDates:preferred.includedDates||supplement.includedDates,
    family:Boolean(preferred.family||supplement.family)
   };
  }
@@ -816,10 +820,17 @@ function eventOccursInRange(event,from,until){
  const first=event.startDate>from?event.startDate:from;
  const last=event.endDate<until?event.endDate:until;
  if(first>last)return false;
- if(!Array.isArray(event.weekdays))return true;
- if(first===last)return event.weekdays.includes(dayOfWeek(first));
+ const excluded=Array.isArray(event.excludedDates)?event.excludedDates:[];
+ const included=Array.isArray(event.includedDates)?event.includedDates:[];
+ if(included.some(day=>day>=first&&day<=last&&!excluded.includes(day)))return true;
+ const weekdays=Array.isArray(event.weekdays)?event.weekdays:[0,1,2,3,4,5,6];
+ if(!weekdays.length)return false;
  const weekday=dayOfWeek(first);
- return event.weekdays.some(day=>dateAdd(first,(day-weekday+7)%7)<=last);
+ return weekdays.some(day=>{
+  let next=dateAdd(first,(day-weekday+7)%7);
+  while(next<=last&&excluded.includes(next))next=dateAdd(next,7);
+  return next<=last;
+ });
 }
 const FAVORITES_KEY='nadle:favorites:v1';
 let favorites={};try{const saved=JSON.parse(localStorage.getItem(FAVORITES_KEY)||'{}');if(saved&&typeof saved==='object'&&!Array.isArray(saved))favorites=saved}catch(e){}
@@ -879,7 +890,7 @@ function renderEvents(){
   lat:e.place?.includes('안성')?36.994:37.287,
   lon:e.place?.includes('안성')?127.147:127.001
  }));
- const source=uniqueEvents([...curatedEvents,...sccEvents,...messeEvents,...publicEvents,...starfield]);
+ const source=uniqueEvents([...curatedEvents,...sccEvents,...messeEvents,...publicEvents,...starfield,...weeklyEvents]);
  rememberEvents(source);
  latestFavoriteEvents=source;
  const located=source.filter(e=>Number.isFinite(e.lat)&&Number.isFinite(e.lon));
@@ -898,7 +909,7 @@ function renderEvents(){
  updateEventMarkup($('eventsList'),venueGroups.length?venueGroups.map(venueGroupCard).join('')
   :'<p class="event-empty">이 기간에 표시할 행사가 없어요. 날짜나 기간을 바꿔 보세요.</p>');
  const status=[{loading:'주행거리 확인 중',partial:'주행거리 일부 미확인 · 직선거리로 범위 추정',error:'주행거리 조회 실패 · 직선거리로 범위 추정',ready:'서천 힐스테이트 기준'}[roadStatus],
-  '스타필드 '+starfieldStatus,'수원메쎄 '+messeStatus,'수원컨벤션센터 '+(sccStatus==='secondary'?'MICE365 보완 '+sccEvents.length+'건':sccStatus==='ok'?'조회 '+sccEvents.length+'건':sccStatus==='error'?'조회 실패'+(sccEvents.length?' · 이전 결과 표시':''):'확인된 일정 없음'),
+  '주간 공식 일정 '+weeklyStatus,'스타필드 '+starfieldStatus,'수원메쎄 '+messeStatus,'수원컨벤션센터 '+(sccStatus==='secondary'?'MICE365 보완 '+sccEvents.length+'건':sccStatus==='ok'?'조회 '+sccEvents.length+'건':sccStatus==='error'?'조회 실패'+(sccEvents.length?' · 이전 결과 표시':''):'확인된 일정 없음'),
   ...publicSources.map(entry=>entry.name+' '+(entry.status==='ok'?entry.count+'건':entry.status==='needs_key'?'미연동':'조회 실패'+(publicEvents.length?' · 이전 결과 표시':'')))];
  if(eventCheckedAt)status.push('마지막 조회 '+new Date(eventCheckedAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}));
  $('eventStatus').textContent=status.join(' · ');
@@ -1014,43 +1025,74 @@ function validFeedEvent(e,needsCoordinates=true){
   &&e.startDate<=e.endDate&&/^https:\/\//.test(e.url||'')
   &&(!needsCoordinates||Number.isFinite(e.lat)&&Number.isFinite(e.lon));
 }
+function applyWeeklyData(data){
+ if(data?.version!==1||!Array.isArray(data.events)||!data.facilities||!data.feeds)return false;
+ weeklyEvents=data.events.filter(e=>validFeedEvent(e)&&e.endDate>=kstDate());
+ weeklyFeeds=data.feeds;
+ const info=data.facilities;
+ const text=(value,max)=>typeof value==='string'?value.trim().slice(0,max):'';
+ facilities=baseFacilities.map(base=>{
+  if(!Object.hasOwn(info,base.id))return base;
+  const patch=info[base.id];
+  if(!patch||typeof patch.url!=='string')return base;
+  let official;
+  try{official=new URL(patch.url)}catch{return base}
+  if(official.protocol!=='https:'||official.username||official.password)return base;
+  return {...base,url:official.href,official:true,booking:base.booking==='live'?'live':'link',
+   note:text(patch.note,300)||base.note,visitNotice:text(patch.visitNotice,220)||base.visitNotice,
+   linkLabel:text(patch.linkLabel,40)||base.linkLabel};
+ });
+ return true;
+}
+function weeklyBackup(key,needsCoordinates=true){
+ return Array.isArray(weeklyFeeds?.[key])?weeklyFeeds[key].filter(e=>validFeedEvent(e,needsCoordinates)&&e.endDate>=kstDate()):[];
+}
 async function refreshEvents(){
  if(eventStatus==='loading')return;
  eventStatus='loading';renderEvents();
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),13000);
  try{
- const [star,publicResult,sccResult,messeResult]=await Promise.allSettled([
+ const [star,publicResult,sccResult,messeResult,weeklyResult]=await Promise.allSettled([
  fetch('/api/events?t='+Date.now(),{cache:'no-store',signal:controller.signal}).then(r=>{if(!r.ok)throw Error('star');return r.json()}),
  fetch('/api/public-events',{cache:'no-store',signal:controller.signal}).then(r=>{if(!r.ok)throw Error('public');return r.json()}),
  fetch('/api/scc-events',{cache:'no-store',signal:controller.signal}).then(r=>{if(!r.ok)throw Error('scc');return r.json()}),
- fetch('/data/suwon-messe-events.json',{cache:'no-store',signal:controller.signal}).then(r=>{if(!r.ok)throw Error('messe');return r.json()})
+ fetch('/data/suwon-messe-events.json',{cache:'no-store',signal:controller.signal}).then(r=>{if(!r.ok)throw Error('messe');return r.json()}),
+ fetch('/data/weekly-outings.json',{cache:'no-store',signal:controller.signal}).then(r=>{if(!r.ok)throw Error('weekly');return r.json()})
  ]);
+ const weeklyOk=weeklyResult.status==='fulfilled'&&applyWeeklyData(weeklyResult.value);
+ weeklyStatus=weeklyOk?weeklyEvents.length+'건':weeklyEvents.length?'최근 목록 유지':'조회 불가';
  const starData=star.status==='fulfilled'?star.value:null;
  if(starData?.status!=='error'&&Array.isArray(starData?.events)){
   const venues=Array.isArray(starData.venues)?starData.venues:[];
   const failedVenues=new Set(venues.filter(venue=>venue?.status==='error').map(venue=>venue.name));
-  const retained=nadleEvents.filter(e=>failedVenues.has(e.place));
+  const unverifiedVenues=new Set(venues.filter(venue=>venue?.status!=='ok').map(venue=>venue.name));
+  const retained=uniqueEvents([...nadleEvents,...weeklyBackup('starfield',false)].filter(e=>unverifiedVenues.has(e.place)));
   const fresh=starData.events.filter(e=>validFeedEvent(e,false));
   nadleEvents=[...fresh,...retained];
   starfieldStatus=failedVenues.size?'일부 조회 실패'+(retained.length?' · 이전 결과 표시':'')
    :fresh.length?'조회 '+fresh.length+'건':'확인된 일정 없음';
- }else starfieldStatus='조회 실패'+(nadleEvents.length?' · 이전 결과 표시':'');
+ }else {
+  if(!nadleEvents.length)nadleEvents=weeklyBackup('starfield',false);
+  starfieldStatus='조회 실패'+(nadleEvents.length?' · 최근 확인 결과 표시':'');
+ }
  const publicData=publicResult.status==='fulfilled'?publicResult.value:null;
  publicSources=Array.isArray(publicData?.sources)?publicData.sources:[{name:'TourAPI 축제',status:'error'}];
- if(Array.isArray(publicData?.events)&&!publicSources.some(source=>source.status==='error')){
+ if(Array.isArray(publicData?.events)&&publicSources.length&&publicSources.every(source=>source.status==='ok')){
   publicEvents=publicData.events.filter(e=>validFeedEvent(e));
- }
+ }else if(!publicEvents.length)publicEvents=weeklyBackup('public');
  const sccData=sccResult.status==='fulfilled'?sccResult.value:null;
  sccStatus=Array.isArray(sccData?.events)?sccData.status||'unverified':'error';
- if(sccStatus!=='error')sccEvents=sccData.events.filter(e=>validFeedEvent(e));
+ if(sccStatus==='ok'||sccStatus==='secondary')sccEvents=sccData.events.filter(e=>validFeedEvent(e));
+ else if(!sccEvents.length)sccEvents=weeklyBackup('scc');
  const messeData=messeResult.status==='fulfilled'?messeResult.value:null;
  if(Array.isArray(messeData?.events)&&messeData.events.every(e=>validFeedEvent(e)&&e.place==='수원메쎄'&&/^https:\/\/suwonmesse\.com\/event_document\//.test(e.url))){
   messeEvents=messeData.events.filter(e=>e.endDate>=kstDate());
   messeStatus=messeEvents.length?'공식 일정 '+messeEvents.length+'건':'확인된 일정 없음';
  }else messeStatus='조회 실패'+(messeEvents.length?' · 이전 결과 표시':'');
- eventStatus=messeResult.status==='rejected'&&star.status==='rejected'&&publicResult.status==='rejected'&&sccResult.status==='rejected'?'error':'parsed';
+ eventStatus=!weeklyOk&&messeResult.status==='rejected'&&star.status==='rejected'&&publicResult.status==='rejected'&&sccResult.status==='rejected'?'error':'parsed';
  eventCheckedAt=new Date().toISOString();
  }catch(e){eventStatus='error'}finally{clearTimeout(timer)}
+ render();
  refreshRoadDistances();
 }
 </script><script src="/planner.js"></script><script>
