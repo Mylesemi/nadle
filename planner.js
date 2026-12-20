@@ -22,7 +22,7 @@ const indoorIds=new Set(['3315407','4185183','2802077','4058556','3481597','4115
 function profile(item){
  if(item.id&&profiles[item.id])return profiles[item.id];
  const p={};
- if(indoorIds.has(item.contentId)||/수원컨벤션센터|수원메쎄|스타필드/.test(item.place))p.setting='실내';
+ if(indoorIds.has(item.contentId)||/수원컨벤션센터|수원메쎄|스타필드|국립농업박물관|수원시립미술관/.test(item.place))p.setting='실내';
  else if(outdoorIds.has(item.contentId))p.setting='야외';
  if(item.ages)p.ages=item.ages;
  if(item.price)p.cost=item.price;
