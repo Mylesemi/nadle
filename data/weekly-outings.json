@@ -87,6 +87,72 @@
       ],
       "description": "사진·영상·설치 등을 통해 돌봄의 의미를 살펴보는 기획전. 공휴일 관람은 공식 안내 확인.",
       "source": "수원시립미술관 공식 전시 안내"
+    },
+    {
+      "title": "한지루트: ROOT to ROUTE",
+      "startDate": "2026-11-24",
+      "endDate": "2027-03-21",
+      "place": "국립농업박물관",
+      "lat": 37.265,
+      "lon": 126.987,
+      "type": "experience",
+      "family": true,
+      "url": "https://www.namuk.or.kr/bbs/kr/95/2003/artclView.do",
+      "source": "국립농업박물관 공식 전시 안내",
+      "venueName": "기획전시실",
+      "weekdays": [
+        0,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "excludedDates": [
+        "2027-01-01",
+        "2027-02-07",
+        "2027-02-10"
+      ],
+      "includedDates": [
+        "2027-02-08"
+      ],
+      "description": "닥나무가 한지가 되어 기록과 일상에 쓰이기까지의 여정을 살펴보는 전시."
+    },
+    {
+      "title": "안녕, 크리스마스",
+      "startDate": "2026-12-25",
+      "endDate": "2026-12-27",
+      "place": "경기도어린이박물관",
+      "lat": 37.26817,
+      "lon": 127.108851,
+      "type": "experience",
+      "family": true,
+      "url": "https://gcm.ggcf.kr/events/147",
+      "source": "경기도어린이박물관 공식 행사 안내",
+      "venueName": "1층 로비·2층 교육실",
+      "description": "25~27일 로비 포토존은 현장 자율 참여. 트리 만들기는 12월 25일만, 만 3세 이상과 보호자 대상이며 프로그램과 전시 관람을 각각 예약해야 합니다."
+    },
+    {
+      "title": "상상파티시엘2: 크리스마스트리빵",
+      "startDate": "2026-12-18",
+      "endDate": "2026-12-27",
+      "place": "용인어린이상상의숲",
+      "lat": 37.2496,
+      "lon": 127.1652,
+      "type": "experience",
+      "family": true,
+      "url": "https://www.yicf.or.kr/main/show/view.do?SHOW_IDX=16852&show_type=lib&viewType=img",
+      "source": "용인문화재단 공식 프로그램",
+      "venueName": "요리조리스튜디오",
+      "weekdays": [
+        0,
+        5,
+        6
+      ],
+      "excludedDates": [
+        "2026-12-25"
+      ],
+      "description": "2014~2021년생 어린이만 입장하는 60분 요리 체험. 예약 필요, 1만 2천 원(용인시민 1만 원)에 재료비 별도. 밀·계란·우유·견과류 등 사용."
     }
   ],
   "facilities": {
@@ -99,6 +165,9 @@
       "url": "https://www.suwon.go.kr/sw-www/deptHome/dep_traffic/traffic01/traffic01_07.jsp",
       "note": "교통안전교육은 별도의 교육 신청이 필요합니다. 대상 연령 및 접수 조건은 수원시 안내를 확인하세요.",
       "linkLabel": "수원시 교통안전교육 안내"
+    },
+    "hwaseong": {
+      "visitNotice": "매주 월요일, 1월 1일, 명절 당일과 명절연휴 평일 휴관. 방문 전 공식 운영시간을 확인하세요."
     }
   },
   "feeds": {
@@ -130,24 +199,24 @@
         "place": "스타필드 수원",
         "startDate": "2026-12-01",
         "endDate": "2026-12-31",
-        "scheduleOverview": true,
         "url": "https://www.starfield.co.kr/suwon/starfieldLibrary/kids.do?type=lecture#tab-menu",
         "type": "experience",
         "family": true,
         "source": "스타필드 공식 프로그램 안내",
-        "image": "https://www.starfield.co.kr/cdn/starfield_09/bnc/20261105/IM20261105012401158885.png"
+        "image": "https://www.starfield.co.kr/cdn/starfield_09/bnc/20261105/IM20261105012401158885.png",
+        "scheduleOverview": true
       },
       {
         "title": "별마당 도서관 12월 강연&공연 안내",
         "place": "스타필드 수원",
         "startDate": "2026-12-01",
         "endDate": "2026-12-31",
-        "scheduleOverview": true,
         "url": "https://www.starfield.co.kr/suwon/starfieldLibrary/library.do?type=lecture#tab-menu",
         "type": "performance",
         "family": false,
         "source": "스타필드 공식 프로그램 안내",
-        "image": "https://www.starfield.co.kr/cdn/starfield_09/bnc/20250729/IM20250729104758868081.jpg"
+        "image": "https://www.starfield.co.kr/cdn/starfield_09/bnc/20250729/IM20250729104758868081.jpg",
+        "scheduleOverview": true
       },
       {
         "title": "레고 크리스마스 팩토리",
@@ -346,22 +415,6 @@
         "registered": "2010-09-17"
       },
       {
-        "title": "오슬로우 빈티지 크리스마스 마켓",
-        "place": "인천광역시 제물포구 월미로 33 (북성동1가)",
-        "startDate": "2026-12-04",
-        "endDate": "2026-12-20",
-        "lat": 37.476568524,
-        "lon": 126.6144291728,
-        "url": "https://ohslowmarket.com/tickets",
-        "type": "festival",
-        "family": false,
-        "source": "한국관광공사 TourAPI",
-        "guideKind": "detail",
-        "contentId": "3522322",
-        "image": "https://tong.visitkorea.or.kr/cms/resource/24/4136124_image3_1.jpg",
-        "registered": "2025-08-18"
-      },
-      {
         "title": "청계천의 빛",
         "place": "서울특별시 중구 태평로 1가 1",
         "startDate": "2026-12-11",
@@ -512,23 +565,6 @@
         "registered": "2024-02-28"
       },
       {
-        "title": "2026 제5차 제물포웨이브마켓",
-        "place": "인천광역시 제물포구 월미로 33 (북성동1가)",
-        "eventPlace": "상상플랫폼 웨이브홀",
-        "startDate": "2026-12-19",
-        "endDate": "2026-12-20",
-        "lat": 37.4760834131,
-        "lon": 126.6146527143,
-        "url": "https://itour.incheon.go.kr/ssst/ssst/detail.do?cotId=APD24061910001290339",
-        "type": "festival",
-        "family": false,
-        "source": "한국관광공사 TourAPI",
-        "guideKind": "detail",
-        "contentId": "3315407",
-        "image": "https://tong.visitkorea.or.kr/cms/resource/34/4188834_image3_1.jpg",
-        "registered": "2024-06-18"
-      },
-      {
         "title": "2027 코리아그랜드세일",
         "place": "서울특별시 중구 명동길 14 (명동2가)",
         "startDate": "2026-12-23",
@@ -612,36 +648,6 @@
       }
     ],
     "scc": [
-      {
-        "title": "2026 수원 베이비페어+유아교육전",
-        "place": "수원컨벤션센터",
-        "venueName": "전시홀A(1F)",
-        "startDate": "2026-12-17",
-        "endDate": "2026-12-20",
-        "lat": 37.2851,
-        "lon": 127.0571,
-        "url": "https://www.mice365.com/exhibitions/2026-%EC%88%98%EC%9B%90-%EB%B2%A0%EC%9D%B4%EB%B9%84%ED%8E%98%EC%96%B4-%EC%9C%A0%EC%95%84%EA%B5%90%EC%9C%A1%EC%A0%84-faa2f9fe",
-        "type": "experience",
-        "family": true,
-        "source": "MICE365 · 주최 측 재확인",
-        "guideKind": "secondary",
-        "registered": "2026-12-03"
-      },
-      {
-        "title": "2026 PET&MORE 수원 반려동물 박람회",
-        "place": "수원컨벤션센터",
-        "venueName": "전시홀B(1F)",
-        "startDate": "2026-12-18",
-        "endDate": "2026-12-20",
-        "lat": 37.2851,
-        "lon": 127.0571,
-        "url": "https://www.mice365.com/exhibitions/2026-pet-more-%EC%88%98%EC%9B%90-%EB%B0%98%EB%A0%A4%EB%8F%99%EB%AC%BC-%EB%B0%95%EB%9E%8C%ED%9A%8C-3215d705",
-        "type": "experience",
-        "family": true,
-        "source": "MICE365 · 주최 측 재확인",
-        "guideKind": "secondary",
-        "registered": "2026-12-03"
-      },
       {
         "title": "2027 공룡파충류박람회 in 수원",
         "place": "수원컨벤션센터",
